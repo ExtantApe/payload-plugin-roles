@@ -2,6 +2,10 @@
 
 Newest first.
 
+## 2026-12-13: 14-day check
+
+Nothing in `src/` or `test/` changed since the last entry. The changes were the release workflow, `RELEASING.md`, and a README section on what Roles needs. Checked: `payload` is the only peer dependency, and `src/` imports no other `@extantape` package, as the README says. Gaps added: none.
+
 ## 2026-11-26: 14-day check
 
 - Changes since 2026-11-10: a README section (a9f7dc0), the 0.1.1 release (f2410ec), EXTANT APE named as the copyright holder (477528f, 0bd4528), the move to `@extantape` (953ceec), and two docs edits (452ae28, 6172c5a). Nothing in `src/` or `test/` changed.
