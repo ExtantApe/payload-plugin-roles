@@ -185,3 +185,97 @@ describe('plugin options (test audit 2026-11-10)', () => {
     expect(row.find((f) => f.name === 'role')!.options!.map((o) => o.value)).toEqual(['member', 'author', 'curator', 'admin', 'lab'])
   })
 })
+
+describe('more edge cases (test audit 2026-12-20)', () => {
+  const req = (u: unknown) => ({ req: { user: u } }) as never
+
+  it('labels fall back in order: alias, the role’s own label, then the stored value', () => {
+    expect(roles.label('maintainer')).toBe('Maintainer')
+    expect(roles.label('lab', [{ role: 'lab', label: 'Partner' }])).toBe('Partner')
+    // An alias with an empty label is ignored, an alias for another role is ignored, and unknown roles show as stored.
+    expect(roles.label('curator', [{ role: 'curator', label: '' }])).toBe('Curator')
+    expect(roles.label('curator', [{ role: 'author', label: 'Writer' }])).toBe('Curator')
+    expect(roles.label('mystery')).toBe('mystery')
+    for (const none of [null, undefined, []]) expect(roles.label('author', none)).toBe('Author')
+  })
+
+  it('options rename through aliases and keep their order; platform options ignore aliases', () => {
+    const aliases = [{ role: 'curator', label: 'Editor' }, { role: 'lab', label: 'Partner' }]
+    expect(roles.options(aliases)).toEqual([
+      { label: 'Administrator', value: 'admin' },
+      { label: 'Editor', value: 'curator' },
+      { label: 'Author', value: 'author' },
+      { label: 'Member', value: 'member' },
+      { label: 'Partner', value: 'lab' },
+    ])
+    expect(defineRoles({ ladder: [{ value: 'a', label: 'A' }] }).platformOptions()).toEqual([])
+  })
+
+  it('exposes the ladder, add-ons, platform roles, values, ranks and field names', () => {
+    expect(roles.values).toEqual(['member', 'author', 'curator', 'admin', 'lab'])
+    expect(roles.rank('member')).toBe(0)
+    expect(roles.rank('admin')).toBe(3)
+    expect(roles.rank('lab')).toBe(-1)
+    expect(roles.rank('nope')).toBe(-1)
+    expect(roles.fields).toEqual({ tenants: 'tenants', tenant: 'tenant', roles: 'roles', platform: 'platformRoles' })
+    expect(roles.platform.map((r) => r.value)).toEqual(['maintainer'])
+  })
+
+  it('highest picks the top ladder role when a row holds several, ignoring add-ons and the order they are stored in', () => {
+    const u = user([{ tenant: 'a', roles: ['lab', 'curator', 'member'] }, { tenant: 'b', roles: ['admin', 'author'] }])
+    expect(roles.highest(u, 'a')).toBe('curator')
+    expect(roles.highest(u, 'b')).toBe('admin')
+    expect(roles.highest(u, { id: 'a' })).toBe('curator')
+  })
+
+  it('a numeric site id of 0 is a real site, and ids compare as text', () => {
+    const u = { id: 'u', tenants: [{ tenant: 0, roles: ['author'] }, { tenant: { id: 5 }, roles: ['member'] }], platformRoles: [] }
+    expect(roles.has(u, 0, 'author')).toBe(true)
+    expect(roles.has(u, '0', 'author')).toBe(true)
+    expect(roles.has(u, 5, 'member')).toBe(true)
+    expect(roles.has(u, '5', 'author')).toBe(false)
+    expect(roles.sites(u, 'member')).toEqual(['0', '5'])
+    expect(roles.highest(u, 0)).toBe('author')
+  })
+
+  it('a site given as an object without an id is no site', () => {
+    const u = user([{ tenant: 'a', roles: ['admin'] }])
+    expect(roles.has(u, {}, 'member')).toBe(false)
+    expect(roles.has(u, { name: 'a' }, 'member')).toBe(false)
+    expect(roles.highest(u, {})).toBeNull()
+  })
+
+  it('asking access or sites for an unknown role fails loudly instead of granting or hiding everything', () => {
+    expect(() => roles.access.atLeast('nope')(req(user([{ tenant: 'a', roles: ['admin'] }])))).toThrow(/unknown role "nope"/)
+    expect(() => roles.sites(user([]), 'nope')).toThrow(/unknown role/)
+    expect(() => roles.has(user([]), 'a', 'nope')).toThrow(/unknown role/)
+  })
+
+  it('a platform role holder who also has site roles still gets the narrower answer when no platform role is named', () => {
+    const u = user([{ tenant: 'a', roles: ['author'] }], ['maintainer'])
+    expect(roles.has(u, 'a', 'author')).toBe(true)
+    expect(roles.has(u, 'b', 'author')).toBe(false)
+    expect(roles.has(u, 'b', 'author', { platformRole: 'maintainer' })).toBe(true)
+    expect(roles.has(u, 'b', 'author', { platformRole: 'support' })).toBe(false)
+  })
+
+  it('the plugin keeps the host config: other collections, custom keys and existing fields stay, and the input is not changed', () => {
+    const existing = { name: 'name', type: 'text' }
+    const input = { collections: [{ slug: 'tenants', fields: [existing] }, { slug: 'posts', fields: [] }], custom: { other: 1 } } as unknown as Config
+    const out = rolesPlugin(roles)(input)
+    expect(out.custom).toEqual({ other: 1, roles })
+    expect(out.collections!.find((c) => c.slug === 'tenants')!.fields[0]).toBe(existing)
+    expect(out.collections!.map((c) => c.slug)).toEqual(['tenants', 'posts'])
+    expect(input.collections![0]!.fields).toEqual([existing])
+    expect((input.custom as Record<string, unknown>).roles).toBeUndefined()
+  })
+
+  it('the plugin works when the config has no collections, and leaves rename access to Payload’s default when canRename is not given', () => {
+    const empty = rolesPlugin(roles)({} as Config)
+    expect(empty.collections).toEqual([])
+    expect(empty.custom?.roles).toBe(roles)
+    const config = rolesPlugin(roles)({ collections: [{ slug: 'tenants', fields: [] }] } as unknown as Config)
+    const field = config.collections![0]!.fields[0] as { access?: unknown }
+    expect(field.access).toBeUndefined()
+  })
+})
