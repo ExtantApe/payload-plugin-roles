@@ -2,6 +2,13 @@
 
 Newest first.
 
+## 2026-12-20: edge cases for labels, options, ranks, ids and the plugin
+
+- No change in `src/`. Ten tests added to `test/roles.test.ts` (16 before, 26 after, `npx vitest run`; typecheck clean). Run in the cloud, not on the owner's Mac, because no device was linked.
+- Now covered: the label fallback order (alias, role label, stored value; empty and foreign aliases ignored), `options` through aliases and `platformOptions` with none, the exported `values`, `rank`, `fields` and `platform`, `highest` with several roles on a row, a site id of `0` and ids compared as text, a site object with no id, an unknown role failing loudly in `access`, `sites` and `has`, a platform holder with site roles, and the plugin keeping the host config (other collections, custom keys, the input untouched, no collections, no `canRename`).
+- Mutation checks in a copy: taking the label's last fallback to an empty string, dropping the `0` id guard, and taking the lowest role instead of the highest each fail a new test. The source was restored exact.
+- Found no bugs. Still open: the end-to-end test with `@payloadcms/plugin-multi-tenant` on a real Payload.
+
 ## 2026-12-13: 14-day check
 
 Nothing in `src/` or `test/` changed since the last entry. The changes were the release workflow, `RELEASING.md`, and a README section on what Roles needs. Checked: `payload` is the only peer dependency, and `src/` imports no other `@extantape` package, as the README says. Gaps added: none.
