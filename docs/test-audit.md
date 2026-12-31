@@ -78,3 +78,11 @@ Suite before: 6 tests. After: 15 tests (`npx vitest run`, all in `test/roles.tes
 - Fix `highest()` for site-less rows (above), then add `expect(roles.highest(broken, null)).toBeNull()` back.
 - A membership row whose `roles` is a string instead of an array makes `sites()`, `has()`, `highest()` and the access function throw a `TypeError`. That fails closed (the request errors, nothing is granted), but decide whether it should read as "no roles" instead, and test whichever is chosen.
 - An end-to-end test with `@payloadcms/plugin-multi-tenant` on a real Payload, proving the `Where` constraint really hides other sites' documents. Bigger: needs a database in the suite.
+
+## 2026-12-31: writes to a site below the role
+
+Covered by `test/multi-tenant.test.ts` with Payload's multi-tenant plugin: create, move in and out, bulk update, duplicate, restore, a row with no site, `overrideAccess` with a user, and a `hasMany` list under the access rule.
+
+GraphQL: create, move and duplicate are refused on the other site, with access alone and with the hook.
+
+Skipped: locales (same access and hook path).

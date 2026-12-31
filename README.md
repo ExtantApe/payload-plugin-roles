@@ -71,7 +71,42 @@ export default buildConfig({
 | `roles.highest(user, site)` | The user's top ladder role on a site |
 | `roles.isPlatform(user, 'maintainer')` | Platform role check |
 | `roles.access.atLeast('curator', { platformRole: 'maintainer' })` | A Payload `Access`: `true` for maintainers, else `{ tenant: { in: [...] } }` |
+| `roles.hooks.atLeast('curator', { platformRole: 'maintainer' })` | A `beforeChange` hook: the user must be Curator or higher on the row's site, before and after the save |
 | `roles.label(role, site.roleLabels)` / `roles.options(aliases)` | Names and select options, with per-site names |
+
+## Writing: use the access rule and the hook together
+
+Payload applies a `Where` to the rows that already exist. It doesn't apply it to `create`, or to the
+new value on `update`, so a `Where` alone lets an Author on one site create on another site where
+they are only a Member. `access.atLeast` refuses a site named in the incoming data, but a site can
+also be filled in after access runs (a field default such as the multi-tenant plugin's selected
+site, or a duplicate). Add the hook to every collection you write-gate:
+
+```ts
+const who = { platformRole: 'maintainer' }
+
+export const Posts: CollectionConfig = {
+  slug: 'posts',
+  access: {
+    create: roles.access.atLeast('author', who),
+    update: roles.access.atLeast('author', who),
+    delete: roles.access.atLeast('curator', who),
+  },
+  hooks: { beforeChange: [roles.hooks.atLeast('author', who)] },
+  fields: [/* ... */],
+}
+```
+
+The hook checks the site the row is on and the site it is moving to, and refuses a row with no site.
+The hook doesn't check requests with no user, so keep an access rule on the collection. It does
+check server code that passes a signed-in user, `overrideAccess` included.
+
+If your site field takes several sites (`hasMany`), the hook and the access rule need the role on
+every site named. So someone who has it on only one site of a shared row can't save that row from
+the admin panel, which sends every site back.
+
+If `create` and `update` need different roles, the hook takes the lower one and access covers the
+rest, or write one hook per operation.
 
 Field names default to the multi-tenant plugin's (`tenants`, `tenant`, `roles`) and `platformRoles`;
 change them with `fields`.
