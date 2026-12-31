@@ -1,4 +1,4 @@
-import type { Access, PayloadRequest, Where } from 'payload'
+import { Forbidden, type Access, type CollectionBeforeChangeHook, type PayloadRequest, type Where } from 'payload'
 
 /** One role: the stored value and its default label. */
 export type RoleDef = { value: string; label: string; description?: string }
@@ -87,16 +87,48 @@ export function defineRoles(config: RolesConfig) {
   const options = (aliases?: RoleAliases) => [...[...ladder].reverse(), ...addOns].map((r) => ({ label: label(r.value, aliases), value: r.value }))
   const platformOptions = () => platform.map((r) => ({ label: r.label, value: r.value }))
 
+  /** True when `value` (a site, or a list of them) names at least one site and only sites in `ids`. */
+  const allIn = (value: unknown, ids: string[]) => {
+    const list = Array.isArray(value) ? value : [value]
+    return list.length > 0 && list.every((v) => ids.includes(idOf(v) ?? ''))
+  }
+
   /**
    * Access: platform role holders see everything; others only records of sites
    * where they hold `role` or higher (a `tenant in [...]` constraint).
+   *
+   * Payload doesn't apply a constraint to `create`, or to the new value on `update`. A site named in
+   * the incoming data is checked here; a site filled in later is only checked by `hooks.atLeast`.
    */
   const accessAtLeast =
     (role: string, { platformRole, field = f.tenant }: { platformRole?: string; field?: string } = {}): Access =>
-    ({ req }: { req: PayloadRequest }) => {
+    ({ req, data }) => {
       if (platformRole && isPlatform(req.user as AnyUser, platformRole)) return true
       const ids = sites(req.user as AnyUser, role)
-      return ids.length ? ({ [field]: { in: ids } } as Where) : false
+      if (!ids.length) return false
+      const target = (data as Record<string, unknown> | undefined)?.[field]
+      if (target != null && !allIn(target, ids)) return false
+      return { [field]: { in: ids } } as Where
+    }
+
+  /**
+   * `beforeChange` hook for the same rule, judged on the site the row is on now and the site it
+   * will be saved with: the user must hold `role` or higher on each. A row with no site is refused. Requests with no user
+   * (server code, or whatever your access rules already let in) are left alone.
+   */
+  const hookAtLeast =
+    (role: string, { platformRole, field = f.tenant }: { platformRole?: string; field?: string } = {}): CollectionBeforeChangeHook => {
+      atLeast(role) // an unknown role fails at start-up
+      return ({ req, data, originalDoc, operation }) => {
+        const user = req.user as AnyUser
+        if (!user || (platformRole && isPlatform(user, platformRole))) return data
+        const site = data?.[field] !== undefined ? data[field] : originalDoc?.[field]
+        const ids = sites(user, role)
+        // The row being edited (or duplicated) counts too. An edit of a row with no site is refused.
+        const from = originalDoc?.[field]
+        if (!allIn(site, ids) || ((operation === 'update' || from != null) && !allIn(from, ids))) throw new Forbidden(req.t)
+        return data
+      }
     }
 
   return {
@@ -116,5 +148,6 @@ export function defineRoles(config: RolesConfig) {
     options,
     platformOptions,
     access: { atLeast: accessAtLeast },
+    hooks: { atLeast: hookAtLeast },
   }
 }

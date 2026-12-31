@@ -1,6 +1,6 @@
 {
   "name": "@extantape/payload-plugin-roles",
-  "version": "0.1.1",
+  "version": "0.2.0",
   "description": "Roles for Payload: per-site role ladders (Member, Author, Curator, Administrator) for multi-tenant sites, plus add-on and platform roles, per-site role names and access helpers.",
   "homepage": "https://github.com/ExtantApe/payload-plugin-roles#readme",
   "bugs": {
@@ -33,6 +33,7 @@
   "files": [
     "dist",
     "README.md",
+    "CHANGELOG.md",
     "LICENSE"
   ],
   "engines": {
@@ -49,7 +50,11 @@
     "payload": "^3.80.0"
   },
   "devDependencies": {
+    "@payloadcms/db-mongodb": "3.92.1",
+    "@payloadcms/graphql": "3.92.1",
+    "@payloadcms/plugin-multi-tenant": "3.92.1",
     "@types/node": "^24.0.0",
+    "mongodb-memory-server": "^12.1.0",
     "payload": "3.92.1",
     "typescript": "^5.9.0",
     "vitest": "^5.1.0"
