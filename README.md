@@ -15,6 +15,10 @@ Permission matrices are overkill for that. This plugin gives you:
 
 A role on one site never grants anything on another.
 
+> **Upgrading to 0.2.0 is not enough on its own.** Add `roles.hooks.atLeast` to every collection you
+> write-gate. The access rule alone can't stop every write to another site. See
+> [Writing](#writing-use-the-access-rule-and-the-hook-together).
+
 ## On its own, and with others
 
 **On its own:** `defineRoles` gives you the helpers with no plugin installed at all. `rolesPlugin` only adds per-site role names to your tenants collection and keeps the role system on `config.custom.roles`. Field names default to the multi-tenant plugin's layout, and `fields` changes them.
