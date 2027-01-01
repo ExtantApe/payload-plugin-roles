@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Shorter help text on per-site role names.
+
 ## 0.2.0 - 2026-12-31
 
 **Security release. Upgrading alone is not enough: add `roles.hooks.atLeast` to every collection you write-gate with `access.atLeast`.**
