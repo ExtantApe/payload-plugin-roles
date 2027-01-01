@@ -22,7 +22,7 @@ export const rolesPlugin =
       name: 'roleLabels',
       label: 'Role names on this site',
       type: 'array',
-      admin: { description: 'Optional: show a role under another name here (e.g. Curator as “Editor”). Permissions don’t change.', initCollapsed: true },
+      admin: { description: 'Rename roles for this site. Access stays the same.', initCollapsed: true },
       access: options.canRename ? { create: options.canRename, update: options.canRename } : undefined,
       fields: [
         {
